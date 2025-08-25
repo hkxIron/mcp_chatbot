@@ -133,7 +133,9 @@ class TestChatSessionUtils(unittest.TestCase):
         """Test extracting tool calls with nested JSON arguments."""
         # Test with nested JSON in arguments
         llm_response = """
-{"tool": "complex_tool", "arguments": {"nested": {"key1": "value1", "key2": 42}}}
+{"tool": "complex_tool", 
+"arguments": {"nested": {"key1": "value1", 
+                         "key2": 42}}}
 """
         result = self.session._extract_tool_calls(llm_response)
 

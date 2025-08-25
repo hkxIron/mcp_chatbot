@@ -138,6 +138,7 @@ class ChatSession:
             tools_description = "\n".join([tool.format_for_llm() for tool in all_tools])
             system_message = SYSTEM_MESSAGE.format(tools_description=tools_description)
 
+            # role: user/assistant/system
             self.messages = [{"role": "system", "content": system_message}]
             self._is_initialized = True
             return True
@@ -210,6 +211,7 @@ class ChatSession:
         if tool_name in self.tool_client_map:
             client = self.tool_client_map[tool_name]
             try:
+                # 执行function call
                 result = await client.execute_tool(tool_name, arguments)
                 tool_call.result = result
                 return tool_call
@@ -345,7 +347,7 @@ class ChatSession:
 
         # Automatically process tool calls
         tool_iteration = 0
-        while tool_iteration < max_iterations:
+        while tool_iteration < max_iterations: # NOTE:最多调用10次tool call
             tool_iteration += 1
             tool_calls, has_tools = await self.process_tool_calls(llm_response)
 
@@ -358,8 +360,10 @@ class ChatSession:
                 # Output formatted workflow
                 if show_workflow:
                     print(self.workflow_tracer.render_tree_workflow())
+                # NOTE:没有tool call,直接返回llm_response
                 return llm_response
 
+            # NOTE:llm调用tool call, 依次遍历各个tool call
             # Record tool calls
             for i, tool_call in enumerate(tool_calls):
                 # Record tool call request
@@ -387,6 +391,7 @@ class ChatSession:
 
             # Format tool results and add to message history
             tool_results = self._format_tool_results(tool_calls)
+            # NOTE: tool call的结果都以system的身份展示, 不管是成功还是失败，都重新调用一次大模型
             self.messages.append({"role": "system", "content": tool_results})
             tool_result_formatted = self._format_tool_results(
                 tool_calls, for_display=True
@@ -404,6 +409,7 @@ class ChatSession:
             )
 
             # Get next response
+            # NOTE:在调用tool call之后，重新调用一次大模型
             llm_response = self.llm_client.get_response(self.messages)
 
             # Record LLM response
@@ -412,6 +418,7 @@ class ChatSession:
                 llm_response[:50] if len(llm_response) > 50 else llm_response,
             )
 
+            # NOTE:再次返回大模型的结果
             self.messages.append({"role": "assistant", "content": llm_response})
             logging.info(
                 f"\n{colorama.Fore.YELLOW}"
@@ -419,6 +426,7 @@ class ChatSession:
                 f"{llm_response}{colorama.Style.RESET_ALL}"
             )
 
+            # NOTE:查看大模型的结果中是否有tool call, 如果有的话，继续循环
             # Check if next response still contains tool calls
             next_tool_calls = self._extract_tool_calls(llm_response)
             if not next_tool_calls:
@@ -430,6 +438,7 @@ class ChatSession:
                 # Output formatted workflow
                 if show_workflow:
                     print(self.workflow_tracer.render_tree_workflow())
+                # NOTE:若大模型的结果中没有tool call, 直接退出
                 return llm_response
 
     async def send_message_stream(

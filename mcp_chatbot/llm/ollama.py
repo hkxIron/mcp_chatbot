@@ -85,6 +85,8 @@ if __name__ == "__main__":
         model_name="deepseek-r1:32b", api_base="http://localhost:11434"
     )
     # Testing
+    # role: system/user/assistant
+    # content: 内容
     print(client.get_response([{"role": "user", "content": "你是谁？"}]))
 
     # Testing stream response
